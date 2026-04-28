@@ -1,8 +1,7 @@
 "use client";
 import { useState, useCallback } from "react";
 import { generateInvitePDF } from "@/utils/ReUseFunction";
-const API_URL =
-  "https://breatheconferenceagenda.dawn.com/wp-admin/admin-ajax.php?action=get_conference_data";
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 function flattenObject(obj, prefix = "") {
   return Object.entries(obj).reduce((acc, [key, val]) => {
@@ -81,17 +80,6 @@ export default function EInvitationModal({ onClose, rowData }) {
     }
   }, []);
 
-  // const handleImageUpload = (e) => {
-  //   const file = e.target.files[0];
-  //   if (!file) return;
-
-  //   const reader = new FileReader();
-  //   reader.onloadend = () => {
-  //     setImageDataUrl(reader.result);
-  //   };
-  //   reader.readAsDataURL(file);
-  // };
-
   const generateAll = useCallback(async () => {
     setPhase("generating");
     setProgress({ current: 0, total: rowData.length });
@@ -118,7 +106,7 @@ export default function EInvitationModal({ onClose, rowData }) {
         try {
           const rec = rowData[i];
           const name = rec?.fullName;
-          const uid = i + 1;
+          const uid = rec?.id;
 
           const pdfBytes = await generateInvitePDF(imgData, name, uid, PDFLib);
           const safeName = name.replace(/[^a-z0-9]/gi, "_").substring(0, 40);
@@ -209,24 +197,6 @@ export default function EInvitationModal({ onClose, rowData }) {
                   </p>
                 </div>
               </div>
-              {/* <div className="bg-[#1A1D27] border border-[#252836] rounded-xl px-4 py-3">
-                <p className="text-xs text-[#5A607A] mb-2">
-                  Custom Invite Template (optional)
-                </p>
-
-                <input
-                  type="file"
-                  accept="image/png, image/jpeg"
-                  onChange={handleImageUpload}
-                  className="text-xs text-[#D0D5E8]"
-                />
-
-                {imageDataUrl && (
-                  <p className="text-[10px] text-green-400 mt-2">
-                    Custom image selected ✓
-                  </p>
-                )}
-              </div> */}
             </div>
           )}
 

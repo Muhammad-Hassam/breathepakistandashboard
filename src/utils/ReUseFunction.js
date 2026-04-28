@@ -88,16 +88,28 @@ const drawUserCard = async ({ pdfDoc, page, user, assets, fonts, options }) => {
   const { logo, bpLogo, defaultProfileImg } = assets;
   const { font, fontBold } = fonts;
 
+  const CATEGORY_COLORS = {
+    VIP: rgb(1, 0.84, 0),
+    SPEAKER: rgb(0, 0.6, 1),
+    GUEST: rgb(0.2, 0.7, 0.3),
+    MEDIA: rgb(1, 0.4, 0),
+    GENERAL: rgb(0.1, 0.5, 0.2)
+  };
+
+  const category = (options?.category || user.category || "GENERAL")
+    .toUpperCase()
+    .trim();
+
+  const bottomColor = CATEGORY_COLORS[category] || CATEGORY_COLORS["GENERAL"];
+
   page.drawRectangle({
     x: 0,
     y: 0,
     width,
     height: GREEN_HEIGHT,
-    color: rgb(0.1, 0.5, 0.2)
+    color: bottomColor
   });
-  const category = (options?.category || user.category || "GENERAL")
-    .toUpperCase()
-    .trim();
+
   const catSize = 16;
   const catWidth = fontBold.widthOfTextAtSize(category, catSize);
 
@@ -259,3 +271,36 @@ export const generateAllUsersPDF = async (usersInput, options = {}) => {
     console.error("PDF generation error:", err);
   }
 };
+
+export function flattenObject(obj, prefix = "") {
+  return Object.entries(obj).reduce((acc, [key, val]) => {
+    const fullKey = prefix ? `${prefix}_${key}` : key;
+    if (val && typeof val === "object" && !Array.isArray(val)) {
+      Object.assign(acc, flattenObject(val, fullKey));
+    } else {
+      acc[fullKey] = Array.isArray(val) ? val.join(", ") : val ?? "";
+    }
+    return acc;
+  }, {});
+}
+
+export async function downloadCSV(
+  rows,
+  filename = "conference_registrations.xlsx"
+) {
+  const xlsxModule = await import("xlsx");
+  const XLSX = xlsxModule.default ?? xlsxModule;
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+  const headers = Object.keys(rows[0] || {});
+  worksheet["!cols"] = headers.map((key) => {
+    const maxLength = Math.max(
+      key.length,
+      ...rows.map((row) => String(row[key] ?? "").length)
+    );
+    return { wch: Math.min(maxLength + 4, 60) };
+  });
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Registrations");
+  XLSX.writeFile(workbook, filename);
+}

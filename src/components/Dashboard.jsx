@@ -4,41 +4,19 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import ActionButton from "./ActionButton";
 import Modal from "./Modal";
 import EInvitationModal from "./EInvitationModal";
-import { generateAllUsersPDF, generateInvitePDF } from "@/utils/ReUseFunction";
+import {
+  downloadCSV,
+  flattenObject,
+  generateAllUsersPDF,
+  generateInvitePDF
+} from "@/utils/ReUseFunction";
 import UserModal from "./UserModal";
-
-function flattenObject(obj, prefix = "") {
-  return Object.entries(obj).reduce((acc, [key, val]) => {
-    const fullKey = prefix ? `${prefix}_${key}` : key;
-    if (val && typeof val === "object" && !Array.isArray(val)) {
-      Object.assign(acc, flattenObject(val, fullKey));
-    } else {
-      acc[fullKey] = Array.isArray(val) ? val.join(", ") : val ?? "";
-    }
-    return acc;
-  }, {});
-}
-
-async function downloadCSV(rows, filename = "conference_registrations.xlsx") {
-  const xlsxModule = await import("xlsx");
-  const XLSX = xlsxModule.default ?? xlsxModule;
-  const worksheet = XLSX.utils.json_to_sheet(rows);
-  const headers = Object.keys(rows[0] || {});
-  worksheet["!cols"] = headers.map((key) => {
-    const maxLength = Math.max(
-      key.length,
-      ...rows.map((row) => String(row[key] ?? "").length)
-    );
-    return { wch: Math.min(maxLength + 4, 60) };
-  });
-
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Registrations");
-  XLSX.writeFile(workbook, filename);
-}
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+import ImageModal from "./ImageModal";
 
 function Dashboard({ handleLogout }) {
+  const API_URL = process.env.NEXT_PUBLIC_API_URL;
+  const colPanelRef = useRef(null);
+
   const [activeModal, setActiveModal] = useState(null);
   const [status, setStatus] = useState("idle");
   const [rows, setRows] = useState([]);
@@ -60,8 +38,7 @@ function Dashboard({ handleLogout }) {
   const [showInviteMenu, setShowInviteMenu] = useState(null);
   const [selectedRow, setSelectedRow] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-
-  const colPanelRef = useRef(null);
+  const [imageModalOpen, setImageModalOpen] = useState(false);
 
   const activeConfig = MODALS.find((m) => m.key === activeModal) ?? null;
 
@@ -180,7 +157,7 @@ function Dashboard({ handleLogout }) {
       if (!imgData) throw new Error("Template image not loaded");
 
       const name = rec?.fullName;
-      const uid = ind;
+      const uid = rec?.id;
       const pdfBytes = await generateInvitePDF(imgData, name, uid, PDFLib);
       const blob = new Blob([pdfBytes], { type: "application/pdf" });
 
@@ -198,7 +175,7 @@ function Dashboard({ handleLogout }) {
         }, 100);
       }
 
-      return blob; // always return blob
+      return blob;
     } catch (e) {
       console.error("E-Invite Error:", e);
       setErrorMsg(e.message || "Something went wrong");
@@ -233,7 +210,6 @@ function Dashboard({ handleLogout }) {
 
   const handleExportWithFilter = () => {
     let data = [...filtered];
-    console.log(filtered, "data");
     if (dateFrom || dateTo) {
       data = data.filter((item) => {
         const itemDate = new Date(
@@ -253,7 +229,6 @@ function Dashboard({ handleLogout }) {
         return Number(id) >= Number(startId);
       });
     }
-    console.log("data after filtering:", data);
     downloadCSV(data, "conference_registrations.xlsx");
     setShowExportFilter(false);
   };
@@ -272,7 +247,7 @@ function Dashboard({ handleLogout }) {
         <div className="flex items-start gap-4 p-6 pb-0 relative shrink-0">
           <div className="flex-1 min-w-0 pr-10">
             <h2 className="text-base font-bold text-[#F0F2F8]">
-              Breathe Pakistan
+              Dawn Media Events
             </h2>
             <p className="text-xs text-[#5A607A] mt-1 leading-relaxed">
               Fetch live conference registrations, preview the data table, and
@@ -482,7 +457,7 @@ function Dashboard({ handleLogout }) {
                           </td>
                         </tr>
                       ) : (
-                        filtered.map((row, i) => (
+                        filtered.reverse().map((row, i) => (
                           <tr
                             key={i}
                             className="border-b border-[#1A1D27] hover:bg-[#1A1D27]/50 cursor-pointer"
@@ -492,20 +467,27 @@ function Dashboard({ handleLogout }) {
                             </td>
                             {activeCols.map((col) => {
                               const value = row[col];
+                              const isImageCol = col
+                                .toLowerCase()
+                                .includes("profile");
                               return (
                                 <td
                                   key={col}
                                   className="px-3 py-2"
                                   onClick={() => {
                                     setSelectedRow(row);
-                                    setIsModalOpen(true);
+                                    if (isImageCol) {
+                                      setImageModalOpen(true);
+                                    } else {
+                                      setIsModalOpen(true);
+                                    }
                                   }}
                                 >
-                                  {col.toLowerCase().includes("profile") ? (
+                                  {isImageCol ? (
                                     <img
                                       src={value || "/bpLogo.jpeg"}
                                       alt="img"
-                                      className="w-10 h-10 rounded-full object-cover"
+                                      className="w-10 h-10 rounded-full object-cover cursor-pointer"
                                       onError={(e) => {
                                         e.target.onerror = null;
                                         e.target.src = "/bpLogo.jpeg";
@@ -548,13 +530,9 @@ function Dashboard({ handleLogout }) {
                                       <button
                                         onClick={async () => {
                                           setShowInviteMenu(null);
-
                                           const phone = (
-                                            row.phone ||
                                             row.phoneNumber ||
                                             row.phone_number ||
-                                            row.mobile ||
-                                            row.whatsapp ||
                                             ""
                                           )
                                             .toString()
@@ -729,6 +707,11 @@ function Dashboard({ handleLogout }) {
           </div>
         </div>
       )}
+      <ImageModal
+        isModalOpen={imageModalOpen}
+        setIsModalOpen={setImageModalOpen}
+        selectedRow={selectedRow}
+      />
       <UserModal
         isModalOpen={isModalOpen}
         setIsModalOpen={setIsModalOpen}

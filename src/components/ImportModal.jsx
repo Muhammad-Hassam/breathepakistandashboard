@@ -39,8 +39,7 @@ function downloadCSV(rows, filename = "conference_data.csv") {
   URL.revokeObjectURL(url);
 }
 
-const API_URL =
-  "https://breatheconferenceagenda.dawn.com/wp-admin/admin-ajax.php?action=get_conference_data";
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 function ImportModal({ onClose }) {
   const [activeModal, setActiveModal] = useState(null);
@@ -250,7 +249,6 @@ function ImportModal({ onClose }) {
         return Number(id) >= Number(startId);
       });
     }
-    console.log("data after filtering:", data);
     downloadCSV(data, "conference_registrations.csv");
     setShowExportFilter(false);
   };
@@ -272,7 +270,7 @@ function ImportModal({ onClose }) {
         <div className="flex items-start gap-4 p-6 pb-0 relative shrink-0">
           <div className="flex-1 min-w-0 pr-10">
             <h2 className="text-base font-bold text-[#F0F2F8]">
-              Breathe Pakistan
+              Dawn Media Events
             </h2>
             <p className="text-xs text-[#5A607A] mt-1 leading-relaxed">
               Fetch live conference registrations, preview the data table, and
